@@ -1,0 +1,33 @@
+name: private_insta
+description: "Private Insta — a private Instagram clone."
+# Prevent accidental publishing to pub.dev.
+publish_to: "none"
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.5.0
+  flutter: ">=3.24.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Free packages only. No paid services, no external SDKs.
+  http: ^1.2.0
+  image_picker: ^1.1.0
+  shared_preferences: ^2.3.0
+  # Agent 3 (Realtime): Socket.io client for DM chat + live notifications.
+  socket_io_client: ^2.0.3
+  video_player: ^2.14.1
+  # Phase 5 (Shopping): open a product's external link from its popup.
+  url_launcher: ^6.3.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/

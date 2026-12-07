@@ -1,0 +1,30 @@
+# Secrets / local environment — never commit real credentials.
+# Templates (backend/.env.example) are committed; real .env files are not.
+.env
+.env.*
+!.env.example
+
+# Node
+node_modules/
+
+# Local backend data (SQLite DB) and local uploads
+data/
+backend/data/
+backend/uploads/*
+!backend/uploads/.gitkeep
+!backend/uploads/seed-*.jpg
+
+# Flutter build outputs and tool state
+app/build/
+build/
+app/.dart_tool/
+app/.flutter-plugins
+app/.flutter-plugins-dependencies
+
+# Local SDK/JDK installs (Flutter + Android SDK + JDK live here during setup)
+tools/
+
+# OS / editor noise
+.DS_Store
+.idea/
+*.iml
