@@ -31,6 +31,17 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Instagram OAuth return: after the user authorises on
+                 Instagram, the backend redirects to
+                 privateinsta://instagram-connected?status=ok|error.
+                 Handled in Flutter by InstagramDeepLink (app_links);
+                 see lib/features/instagram/instagram_deep_link.dart. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="privateinsta" android:host="instagram-connected" />
+            </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->

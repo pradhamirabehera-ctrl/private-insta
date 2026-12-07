@@ -3,6 +3,9 @@
 .env
 .env.*
 !.env.example
+# Google Sign-In config (contains the OAuth client ID — from the user's own
+# Google Cloud Console; must never be committed).
+app/android/app/google-services.json
 
 # Node
 node_modules/

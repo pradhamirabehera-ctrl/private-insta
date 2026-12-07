@@ -21,6 +21,19 @@ dependencies:
   video_player: ^2.14.1
   # Phase 5 (Shopping): open a product's external link from its popup.
   url_launcher: ^6.3.2
+  webview_flutter: ^4.14.1
+  app_links: ^7.2.2
+  # Gmail OTP login + Google Sign-In (Phase: OTP + Google Sign-In).
+  # google_sign_in v7 API: GoogleSignIn.instance.authenticate().
+  # NOTE: the Android OAuth client comes from the REAL
+  # google-services.json that the user downloads from their own
+  # Google Cloud Console project and places at
+  # app/android/app/google-services.json. That file is NOT in the
+  # repo and must NEVER be fabricated — without it, sign-in fails
+  # gracefully with a "not set up yet" message (see
+  # features/auth/google_auth_service.dart). The docs agent covers
+  # the setup steps in docs/otp-google-login-setup.md.
+  google_sign_in: ^7.2.0
 
 dev_dependencies:
   flutter_test:

@@ -55,6 +55,15 @@ run it locally.
 - **Shopping (Phase 5)** — create products (name, price, link), tag them
   on posts at (x, y), tap a tag dot to open the product popup, and a
   Shopping tab on the profile navigation. No checkout is implemented.
+- **Instagram integration (official Meta API, add-on)** — connect your
+  own Instagram account with official OAuth (Instagram API with
+  Instagram Login), import your own media, embed public posts, open
+  profiles, share via the native share sheet. See
+  [Instagram integration](#instagram-integration-official-meta-api).
+- **Gmail OTP + Google Sign-In (add-on)** — log in with a 6-digit OTP
+  emailed to your Gmail address (no password), or one-tap "Continue
+  with Google". Username + password login still works unchanged. See
+  [Gmail OTP + Google Sign-In](#gmail-otp--google-sign-in).
 - **Phase 6 — Polish & deploy (final)** — Material 3 light/dark verified
   (System default + Profile toggle, persisted); feed shows a
   plain-language offline error state ("You appear to be offline…") with
@@ -69,6 +78,84 @@ run it locally.
   (defaults to System).
 - **Offline-friendly local dev** — SQLite + local file uploads out of the box;
   swap to Postgres + Cloudflare R2 later with env vars only (no code change).
+
+## Instagram integration (official Meta API)
+
+Connect your own Instagram account to Private Insta using **only
+Meta's official APIs** — Instagram API with Instagram Login (OAuth)
+and the Instagram oEmbed API. Full step-by-step setup guide:
+**[`docs/instagram-setup.md`](docs/instagram-setup.md)**.
+
+**Features:**
+- **Connect Instagram** — official OAuth in the system browser (never
+  a WebView, never a password inside Private Insta), with Disconnect
+  that revokes and deletes the stored token.
+- **Import own media** — your own Instagram photos/videos in a
+  separate "Instagram" tab; pick one and create a Private Insta post.
+- **Public post embed** — paste a public Instagram post URL, see the
+  official oEmbed preview.
+- **Open Instagram profile** — deep link / external browser.
+- **Share to Instagram** — Android native share sheet (direct
+  publishing is a later phase needing App Review).
+- **Sync status** — connected username, connection status, last sync
+  time, graceful handling of expired tokens.
+
+**Honest limitation (Meta's rule, not ours): only Business or Creator
+(professional) Instagram accounts can connect.** Personal accounts
+cannot use the official API at all — the old Instagram Basic Display
+API was switched off on 4 December 2024. A personal account can switch
+to Creator for free in Instagram settings (Settings → Account type and
+tools → Switch to professional account → Creator). Until the Meta app
+passes App Review and goes Live, only tester accounts added in the
+Meta dashboard can connect (Development mode).
+
+**Status:** the backend OAuth endpoints and Flutter screens are in
+this repo, but **no Meta account has been created and no credentials
+exist yet** — the app shows "Instagram is not configured" until you
+follow `docs/instagram-setup.md` and set the `META_*` /
+`INSTAGRAM_*` variables. No scraping, no unofficial APIs, no password
+collection, ever.
+
+## Gmail OTP + Google Sign-In
+
+Log in without a password, two ways — the username + password login
+still works exactly as before. Full step-by-step setup guide:
+**[`docs/otp-google-login-setup.md`](docs/otp-google-login-setup.md)**.
+
+**Features:**
+- **Gmail OTP login** — type your Gmail address, get a 6-digit code
+  by email, type the code, you're in. The OTP is hashed, single-use,
+  and expires after 10 minutes (1 OTP per minute per email, 5 wrong
+  attempts lock the email for a while).
+- **Google Sign-In** — "Continue with Google", pick your Google
+  account, one-tap login. The app only receives a signed ID token
+  from Google; the backend verifies it server-side before trusting
+  it.
+- **Auto account creation** — if the email is new, a Private Insta
+  account is created for it automatically (username derived from the
+  email, changeable in Edit Profile). If the email already belongs to
+  an account, you log into that account.
+
+**Setup requirements (honest — these need your own Google account):**
+- **OTP:** a Gmail **App Password** (16 digits) from your own Google
+  account — Google only gives it to you after 2-Step Verification is
+  turned on. Set as `GMAIL_USER` + `GMAIL_APP_PASSWORD` on Railway
+  (or in `backend/.env` locally). Without them the app shows "OTP
+  login is not set up yet" and `POST /auth/otp/request` returns 503.
+- **Google Sign-In:** a **Google Cloud project + Android OAuth
+  client** (package `com.privateinsta.app` + SHA-1 fingerprint),
+  `google-services.json` placed at
+  `app/android/app/google-services.json` (**never committed — add it
+  to `.gitignore`**), and the OAuth Client ID set as
+  `GOOGLE_CLIENT_ID` on Railway. Without them the Google button shows
+  a clear "not set up" message instead of crashing.
+
+**Status:** the backend endpoints (`POST /auth/otp/request`,
+`POST /auth/otp/verify`, `POST /auth/google`) and the Flutter login
+screens are in this repo, but **no Gmail App Password and no Google
+OAuth client exist yet** — nothing is connected until you follow
+`docs/otp-google-login-setup.md`. No Google password is ever seen or
+stored by Private Insta.
 
 ## Architecture
 
@@ -109,6 +196,8 @@ run it locally.
 private-insta/
 ├── README.md                      ← this file
 ├── docs/deploy.md                 ← backend deploy guide (Render/Railway/Fly.io)
+├── docs/instagram-setup.md        ← official Instagram API setup guide (Meta app, OAuth, scopes, App Review)
+├── docs/otp-google-login-setup.md ← Gmail OTP + Google Sign-In setup guide (App Password, OAuth client, SHA-1, google-services.json)
 ├── .gitignore                     ← .env, node_modules, data, build outputs, tools/
 ├── .github/workflows/build-apk.yml← CI: debug APK on push/PR/manual run
 ├── app/                           ← Flutter app (Android APK)
@@ -196,6 +285,21 @@ this repo.** See [Security](#security).
 | `MONGO_URL` | No | *(empty)* | Optional future message/notification store. Empty = SQLite (local) — MongoDB is **not** connected |
 | `REDIS_URL` | No | *(empty)* | Optional future rate-limit / presence store. Empty = in-memory fallback — Redis is **not** connected |
 | `FCM_SERVER_KEY` / `FIREBASE_PROJECT_ID` | No | *(empty)* | Push notifications. Empty = no push attempted; even when set, the server only **logs** the payload (stub in `src/notifications.js`) — Firebase is **not** connected |
+| `META_APP_ID` | No | *(empty)* | Instagram App ID from Meta dashboard (Instagram → API setup with Instagram Login — **not** the Meta App ID). Empty = Instagram shows "not configured" |
+| `META_APP_SECRET` | No | *(empty)* | Instagram App Secret. Server-side only, never in the app or git |
+| `INSTAGRAM_REDIRECT_URI` | No | `https://private-insta-production.up.railway.app/auth/instagram/callback` | OAuth redirect URI — must match the one registered in the Meta dashboard exactly |
+| `INSTAGRAM_API_VERSION` | No | `v27.0` | Pinned Instagram/Graph API version |
+| `BACKEND_URL` | No | `https://private-insta-production.up.railway.app` | Public URL of the deployed backend (used in the OAuth flow) |
+| `FRONTEND_DEEP_LINK` | No | `privateinsta://instagram-connected` | Deep link that re-opens the app after Instagram login |
+| `GMAIL_USER` | No | *(empty)* | Gmail address that **sends** OTP emails (via Gmail SMTP). Empty = OTP login shows "not set up yet" (`503 otp_not_configured`) |
+| `GMAIL_APP_PASSWORD` | No | *(empty)* | 16-digit Gmail App Password (2-Step Verification required to create one), **spaces removed**. Secret — server-side only, never in git/chat |
+| `GOOGLE_CLIENT_ID` | No | *(empty)* | Google OAuth Client ID (`....apps.googleusercontent.com`) from Google Cloud Console. Empty = Google Sign-In shows "not set up yet". The backend rejects Google ID tokens whose audience doesn't match this |
+
+See [`docs/otp-google-login-setup.md`](docs/otp-google-login-setup.md) for the full
+Gmail OTP + Google Sign-In setup guide.
+
+See [`docs/instagram-setup.md`](docs/instagram-setup.md) for the full
+Instagram setup guide.
 
 R2 is used only when **all four** of `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`,
 `R2_SECRET_ACCESS_KEY` and `R2_BUCKET` are set; otherwise uploads stay local.
@@ -819,6 +923,13 @@ R2 switch, and the "not yet connected" list below.
 - **No Supabase project, R2 bucket, or GitHub repo has been created**, and no
   credentials have been provided. The backend runs fully locally on SQLite +
   local uploads until you set `DATABASE_URL` / `R2_*`.
+- **Instagram / Meta is not connected.** No Meta Developer app exists,
+  no Instagram App ID/Secret has been provided, and no Meta API has been
+  called. The OAuth endpoints and Flutter screens are in the repo, but the
+  app reports "Instagram is not configured" until you follow
+  [`docs/instagram-setup.md`](docs/instagram-setup.md). Only Business /
+  Creator Instagram accounts can connect (Meta's rule); personal accounts
+  cannot use the official API.
 - **Agora, FCM, MongoDB and Redis are all stubbed / not connected.**
   Agora: no account or credentials exist; the server-side RTC token
   builder (`backend/src/agora.js`) is implemented but **not validated
@@ -867,3 +978,10 @@ R2 switch, and the "not yet connected" list below.
 - [`docs/deploy.md`](docs/deploy.md) — backend deployment: Render (free,
   primary), Railway, Fly.io, pointing the app at the deployed URL, live
   streaming beyond local preview, deploy troubleshooting.
+- [`docs/instagram-setup.md`](docs/instagram-setup.md) — official
+  Instagram integration: Meta app setup, OAuth, scopes, App Review,
+  env vars, token lifecycle, testing checklist, troubleshooting.
+- [`docs/otp-google-login-setup.md`](docs/otp-google-login-setup.md) — Gmail
+  OTP + Google Sign-In: Gmail App Password, Google Cloud OAuth client,
+  SHA-1 fingerprint, google-services.json, env vars, testing checklist,
+  troubleshooting.

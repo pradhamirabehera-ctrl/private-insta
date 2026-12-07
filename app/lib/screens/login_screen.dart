@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../features/auth/google_auth_service.dart';
+import '../features/auth/otp_auth.dart';
+import '../features/auth/otp_login_screen.dart';
 import 'home_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -22,8 +25,17 @@ class _LoginScreenState extends State<LoginScreen> {
 
   bool _isSignup = false;
   bool _isLoading = false;
+  bool _isGoogleLoading = false;
   bool _obscurePassword = true;
   String? _error;
+
+  /// Google Sign-In is a thin wrapper around the google_sign_in plugin
+  /// (see features/auth/google_auth_service.dart). The Android OAuth
+  /// client comes from the REAL google-services.json that the user
+  /// downloads from their own Google Cloud Console project — that file
+  /// is NOT in the repo and must never be fabricated. Until it is in
+  /// place, this shows "Google Sign-In abhi setup nahi hua hai".
+  final GoogleAuthService _googleAuth = GoogleAuthService();
 
   @override
   void dispose() {
@@ -31,6 +43,36 @@ class _LoginScreenState extends State<LoginScreen> {
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
+  }
+
+  /// "Continue with Google": Google's own account chooser -> ID token
+  /// -> our backend verifies it (POST /auth/google) and returns the
+  /// app JWT. The user lands on the normal home/feed.
+  Future<void> _signInWithGoogle() async {
+    setState(() {
+      _isGoogleLoading = true;
+      _error = null;
+    });
+    try {
+      final idToken = await _googleAuth.signIn();
+      await widget.api.loginWithGoogle(idToken: idToken);
+      if (!mounted) return;
+      Navigator.of(context).pushReplacementNamed(HomeScreen.routeName);
+    } on GoogleAuthCancelled {
+      // The user backed out of the account chooser — stay put.
+    } on GoogleAuthNotConfigured {
+      setState(() => _error =
+          'Google Sign-In abhi setup nahi hua hai — password ya OTP se login karein.');
+    } on ApiException catch (e) {
+      // Backend rejected the token (e.g. 503 google_not_configured):
+      // drop the Google session so the next attempt starts clean.
+      await _googleAuth.signOutQuietly();
+      setState(() => _error = googleLoginErrorMessage(e));
+    } catch (e) {
+      setState(() => _error = 'Something went wrong: $e');
+    } finally {
+      if (mounted) setState(() => _isGoogleLoading = false);
+    }
   }
 
   Future<void> _submit() async {
@@ -167,6 +209,60 @@ class _LoginScreenState extends State<LoginScreen> {
                           ? 'Already have an account? Log in'
                           : "Don't have an account? Sign up",
                     ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      const Expanded(child: Divider()),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Text(
+                          'ya',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
+                      const Expanded(child: Divider()),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  // Gmail OTP login (passwordless) — no password needed.
+                  OutlinedButton.icon(
+                    onPressed: (_isLoading || _isGoogleLoading)
+                        ? null
+                        : () => Navigator.of(context)
+                            .pushNamed(OtpLoginScreen.routeName),
+                    icon: const Icon(Icons.mail_outline),
+                    label: const Text('Gmail OTP se login'),
+                  ),
+                  const SizedBox(height: 12),
+                  // Google Sign-In (one tap, no OTP, no password).
+                  // Needs the real google-services.json from the user's
+                  // own Google Cloud Console project — until then it
+                  // shows "Google Sign-In abhi setup nahi hua hai".
+                  OutlinedButton(
+                    onPressed: (_isLoading || _isGoogleLoading)
+                        ? null
+                        : _signInWithGoogle,
+                    child: _isGoogleLoading
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'G',
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              SizedBox(width: 8),
+                              Text('Continue with Google'),
+                            ],
+                          ),
                   ),
                 ],
               ),

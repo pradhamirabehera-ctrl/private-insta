@@ -179,6 +179,74 @@ class ApiClient {
     return user;
   }
 
+  /// Parse a `{user, token}` auth response and persist the session.
+  /// Shared by login/register/OTP/Google so every sign-in stores the
+  /// JWT the same way (SharedPreferences, key [_tokenKey]).
+  Future<User> _saveAuthResponse(Map<String, dynamic> body) async {
+    final data = _unwrap(body);
+    final dataMap = data is Map<String, dynamic> ? data : body;
+    final token = (body['token'] ?? dataMap['token']) as String? ?? '';
+    final userJson = (body['user'] ?? dataMap['user']) as Map<String, dynamic>?;
+    final user = userJson != null ? User.fromJson(userJson) : null;
+    if (token.isEmpty || user == null) {
+      throw ApiException('Unexpected auth response from server');
+    }
+    // Awaited: callers navigate home right after, so the session must
+    // be persisted before returning.
+    await _saveSession(token, user);
+    return user;
+  }
+
+  // ------------------------------------------------------------------
+  // Gmail OTP login (passwordless) + Google Sign-In
+  //
+  // Backend endpoints live in backend/src/auth.js (OTP) and
+  // backend/src/google-auth.js (Google ID-token verification).
+  // The OTP is emailed by the backend via Gmail SMTP; the app never
+  // sees the OTP value except what the user types in. Google sign-in
+  // only ever sends the ID token to OUR backend, which verifies it
+  // against Google — the app never talks to Google's APIs directly
+  // except through the google_sign_in plugin.
+  // ------------------------------------------------------------------
+
+  /// Ask the backend to email a 6-digit OTP to [email].
+  /// 503 -> Gmail SMTP is not configured on the backend yet.
+  /// 429 -> rate limited (too many OTP requests).
+  /// 400 -> invalid email address.
+  Future<void> requestOtp({required String email}) async {
+    final res = await _http.post(
+      _uri('/auth/otp/request'),
+      headers: _headers(),
+      body: jsonEncode({'email': email}),
+    );
+    _decodeObject(res);
+  }
+
+  /// Verify the OTP for [email]. Returns the signed-in user and
+  /// persists the JWT exactly like a password login.
+  /// 400 -> wrong, expired, or already-used OTP.
+  Future<User> verifyOtp({required String email, required String otp}) async {
+    final res = await _http.post(
+      _uri('/auth/otp/verify'),
+      headers: _headers(),
+      body: jsonEncode({'email': email, 'otp': otp}),
+    );
+    return _saveAuthResponse(_decodeObject(res));
+  }
+
+  /// Log in with a Google ID token obtained from the google_sign_in
+  /// plugin. Returns the signed-in user and persists the JWT exactly
+  /// like a password login.
+  /// 503 -> Google Sign-In is not configured on the backend yet.
+  Future<User> loginWithGoogle({required String idToken}) async {
+    final res = await _http.post(
+      _uri('/auth/google'),
+      headers: _headers(),
+      body: jsonEncode({'idToken': idToken}),
+    );
+    return _saveAuthResponse(_decodeObject(res));
+  }
+
   /// Log in with email (or username) and password. Returns the user.
   Future<User> login({required String emailOrUsername, required String password}) async {
     final isEmail = emailOrUsername.contains('@');

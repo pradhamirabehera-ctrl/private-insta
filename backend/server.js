@@ -21,6 +21,12 @@ const { createMediaRouter, ensureReelsTable } = require('./src/media');
 const { createExploreRouter } = require('./src/explore');
 // Phase 5 (Live + Shopping, Agent 5) — additive router; see src/live-shop.js.
 const { liveShopRouter, ensureLiveShopTables } = require('./src/live-shop');
+// Instagram integration (Phase 1: official OAuth) — additive router;
+// see src/instagram.js.
+const { createInstagramRouter, ensureInstagramTables } = require('./src/instagram');
+// Gmail OTP login + Google Sign-In (server-side ID-token verification) —
+// additive router; see src/auth-otp-google.js.
+const { createOtpGoogleRouter, ensureOtpTables } = require('./src/auth-otp-google');
 const { rateLimit } = require('./src/rateLimit');
 const {
   isIntId, validateRegister, validateLogin,
@@ -480,9 +486,17 @@ app.use((err, req, res, next) => {
 async function main() {
   await db.init();
   await ensureLiveShopTables();
+  // Instagram integration: creates the instagram_accounts table.
+  await ensureInstagramTables();
+  // Gmail OTP + Google Sign-In: creates the email_otps table.
+  await ensureOtpTables();
   // Phase 4: creates the reels (+ reel_likes/reel_comments) tables and
   // mounts /reels, /media/process-image, /explore, /search.
   await ensureReelsTable();
+  // Instagram integration: /auth/instagram/*, /instagram/*.
+  app.use(createInstagramRouter({ db, storage, requireAuth, validateCaption }));
+  // Gmail OTP login + Google Sign-In: /auth/otp/*, /auth/google.
+  app.use(createOtpGoogleRouter({ db, signToken, publicUser }));
   app.use(createMediaRouter({ db, storage, requireAuth, optionalAuth, validateComment, isIntId }));
   app.use(createExploreRouter({ db }));
   // Phase 3: creates stories/messages/notifications tables, mounts

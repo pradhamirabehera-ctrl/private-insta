@@ -2,6 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
+import 'features/auth/otp_login_screen.dart';
+import 'features/instagram/instagram_connect_screen.dart';
+import 'features/instagram/instagram_deep_link.dart';
+import 'features/instagram/instagram_embed_screen.dart';
+import 'features/instagram/instagram_media_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 
@@ -77,8 +82,16 @@ class PrivateInstaApp extends StatelessWidget {
           home: AuthGate(api: api, themeMode: themeMode),
           routes: {
             LoginScreen.routeName: (_) => LoginScreen(api: api),
+            OtpLoginScreen.routeName: (_) => OtpLoginScreen(api: api),
             HomeScreen.routeName: (_) =>
                 HomeScreen(api: api, themeMode: themeMode),
+            // Instagram integration (official API, OAuth only).
+            InstagramConnectScreen.routeName: (_) =>
+                InstagramConnectScreen(api: api),
+            InstagramMediaScreen.routeName: (_) =>
+                InstagramMediaScreen(api: api),
+            InstagramEmbedScreen.routeName: (_) =>
+                InstagramEmbedScreen(api: api),
           },
         );
       },
@@ -104,6 +117,11 @@ class _AuthGateState extends State<AuthGate> {
   void initState() {
     super.initState();
     _loggedIn = widget.api.isLoggedIn;
+    // Instagram OAuth return link (privateinsta://instagram-connected).
+    // Initialised once for the session; InstagramConnectScreen listens
+    // for the link and refreshes its status. The screen's manual
+    // "I've connected — check status" button is the fallback.
+    InstagramDeepLink.init();
   }
 
   @override

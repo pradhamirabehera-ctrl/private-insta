@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../features/instagram/instagram_api.dart';
+import '../features/instagram/instagram_connect_screen.dart';
 import '../models.dart';
 import 'follow_list_screen.dart';
 import 'follow_requests_screen.dart';
@@ -36,6 +38,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _loading = true;
   String? _error;
   bool _busy = false;
+
+  /// Instagram connection (own profile only, best-effort — a failed
+  /// status fetch just leaves the section as "Not connected").
+  bool _instagramConnected = false;
+  String? _instagramUsername;
 
   /// Set when GET /users/:id/posts returns 403 (private account, viewer
   /// is not an accepted follower). The grid is replaced with the
@@ -85,11 +92,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
         }
       }
       int requestCount = 0;
+      var instagramConnected = false;
+      String? instagramUsername;
       if (me != null && me.id == user.id) {
         try {
           requestCount = (await widget.api.getFollowRequests()).length;
         } on ApiException {
           requestCount = 0; // requests badge is best-effort
+        }
+        try {
+          final igStatus = await InstagramApi(widget.api).getStatus();
+          instagramConnected = igStatus.connected;
+          instagramUsername = igStatus.username;
+        } on ApiException {
+          // Instagram status is best-effort; the section still shows
+          // "Not connected" and the Connect screen retries.
         }
       }
       if (!mounted) return;
@@ -99,6 +116,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _posts = posts;
         _postsForbidden = postsForbidden;
         _requestCount = requestCount;
+        _instagramConnected = instagramConnected;
+        _instagramUsername = instagramUsername;
         _loading = false;
       });
     } on ApiException catch (e) {
@@ -213,6 +232,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _openFollowRequests() async {
     await Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => FollowRequestsScreen(api: widget.api)),
+    );
+    await _load();
+  }
+
+  /// Instagram section: opens the Connect screen; refreshes the
+  /// status line when returning (user may have connected).
+  Future<void> _openInstagram() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => InstagramConnectScreen(api: widget.api)),
     );
     await _load();
   }
@@ -423,6 +451,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                         )
                                       : const Icon(Icons.chevron_right),
                                   onTap: _openFollowRequests,
+                                ),
+                                const SizedBox(height: 8),
+                                Text('Connected accounts',
+                                    style: Theme.of(context).textTheme.titleMedium),
+                                ListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  leading: const Icon(Icons.camera_alt_outlined),
+                                  title: const Text('Instagram'),
+                                  subtitle: Text(
+                                    _instagramConnected
+                                        ? '@${_instagramUsername ?? ''} • Connected'
+                                        : 'Not connected — tap to connect',
+                                  ),
+                                  trailing: const Icon(Icons.chevron_right),
+                                  onTap: _openInstagram,
                                 ),
                               ],
                               if (_isOwn && widget.themeMode != null) ...[

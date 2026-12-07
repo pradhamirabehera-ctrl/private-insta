@@ -33,7 +33,8 @@ jobs:
           # The unpinned "latest stable" on the runner pulled a newer
           # Flutter whose Android Gradle Plugin 8.13.2 cannot be resolved
           # from Google's Maven repo (run #2 failed on it), while this
-          # project pins AGP 8.3.2 + Gradle 8.4.
+          # project pins AGP 9.3.1 + Gradle 9.5.0 (Flutter 3.50.2
+          # template values).
           flutter-version: "3.50.2"
           cache: true
 
